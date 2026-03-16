@@ -1,0 +1,196 @@
+<div class="app-shell">
+    <!-- Top Navigation Bar -->
+    <nav class="top-nav">
+        <div class="nav-brand">
+            <div class="brand-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                    <path d="M2 17l10 5 10-5" />
+                    <path d="M2 12l10 5 10-5" />
+                </svg>
+            </div>
+            <div class="brand-text">
+                <h1>Vehicle <span>Tracker</span></h1>
+            </div>
+        </div>
+
+        <div class="nav-stats">
+            @if (fleetData$ | async; as fleet) {
+            <div class="stat-chip">
+                <div class="stat-dot online-dot"></div>
+                <span class="stat-label" style="color: green;">System Online</span>
+                <!-- <span class="stat-value">{{ fleet.length }}</span> -->
+            </div>
+            }
+            <div class="nav-badge">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14">
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                </svg>
+                Live
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="content-area">
+        <!-- Left Sidebar — Fleet Panel -->
+        <aside class="fleet-panel">
+            <div class="panel-header">
+                <h2>Fleet Directory</h2>
+                <span class="vehicle-count">
+                    @if (fleetData$ | async; as fleet) {
+                    {{ fleet.length }} vehicles
+                    }
+                </span>
+            </div>
+
+            <div class="vehicle-list">
+                @if (fleetData$ | async; as fleet) {
+                @for (vehicle of fleet; track vehicle.id; let i = $index) {
+                <div class="vehicle-card" [class.selected]="selectedTruckId === vehicle.id"
+                    [class.offline]="!vehicle.isOnline" [style.animation-delay]="(i * 60) + 'ms'"
+                    (click)="toggleTruck(vehicle.id)">
+
+                    <!-- Card Top Row -->
+                    <div class="card-top">
+                        <div class="card-identity">
+                            <div class="vehicle-avatar" [class.avatar-online]="vehicle.isOnline">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                    <rect x="1" y="3" width="15" height="13" rx="2" />
+                                    <polygon points="16 8 20 8 23 11 23 16 16 16 16 8" />
+                                    <circle cx="5.5" cy="18.5" r="2.5" />
+                                    <circle cx="18.5" cy="18.5" r="2.5" />
+                                </svg>
+                            </div>
+                            <div class="card-info">
+                                <h3 class="vehicle-id">{{ vehicle.id }}</h3>
+                                <p class="vehicle-desc">{{ vehicle.description }}</p>
+                            </div>
+                        </div>
+                        <div class="card-status">
+                            @if (vehicle.isOnline) {
+                            <span class="status-pill online-pill">
+                                <span class="pill-dot"></span>
+                                Online
+                            </span>
+                            } @else {
+                            <span class="status-pill offline-pill">Offline</span>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Expandable Detail Section -->
+                    <div class="card-expand">
+                        <div class="card-expand-inner">
+                            <!-- Metrics Row -->
+                            <div class="metrics-grid">
+                                @if (vehicle.isOnline && vehicle.telemetry) {
+                                <div class="metric-item">
+                                    <span class="metric-label">Speed</span>
+                                    <span class="metric-value">{{ vehicle.telemetry.speed }} <small>km/h</small></span>
+                                </div>
+                                <div class="metric-item">
+                                    <span class="metric-label">Heading</span>
+                                    <span class="metric-value">{{ vehicle.telemetry.heading | number:'1.0-0'
+                                        }}<small>&deg;</small></span>
+                                </div>
+                                <div class="metric-item">
+                                    <span class="metric-label">Status</span>
+                                    <span class="metric-value en-route">Online</span>
+                                </div>
+                                } @else {
+                                <div class="metric-item full-width">
+                                    <span class="metric-label">Status</span>
+                                    <span class="metric-value muted">Offline</span>
+                                </div>
+                                }
+                                @if (vehicle.lastUpdatedText) {
+                                <div class="metric-item">
+                                    <span class="metric-label">Last Update</span>
+                                    <span class="metric-value muted">{{ vehicle.lastUpdatedText }}</span>
+                                </div>
+                                }
+                            </div>
+
+                            <!-- Trip Sections -->
+                            @if (selectedTruckId === vehicle.id) {
+
+                            @if (vehicle.isOnline && activeTrip) {
+                            <div class="trip-section">
+                                <h4 class="section-title">Active Trip</h4>
+                                <div class="timeline">
+                                    <div class="timeline-item live-item"
+                                        [class.timeline-selected]="selectedTripId === activeTrip.id"
+                                        (click)="$event.stopPropagation(); selectTrip(activeTrip.id)">
+                                        <div class="timeline-dot live-dot"></div>
+                                        <div class="timeline-content">
+                                            <span class="timeline-date">{{ activeTrip.startTime | date:'medium'
+                                                }}</span>
+                                            <span class="timeline-badge live-badge">
+                                                <span class="live-pulse"></span>
+                                                Live
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            }
+
+                            <div class="trip-section">
+                                <h4 class="section-title">Previous Trips</h4>
+                                <div class="timeline">
+                                    @for (trip of completedTrips; track trip.id) {
+                                    <div class="timeline-item" [class.timeline-selected]="selectedTripId === trip.id"
+                                        (click)="$event.stopPropagation(); selectTrip(trip.id)">
+                                        <div class="timeline-dot"></div>
+                                        <div class="timeline-content">
+                                            <span class="timeline-date">{{ trip.startTime | date:'medium' }}</span>
+                                            <span class="timeline-badge completed-badge">Completed</span>
+                                        </div>
+                                    </div>
+                                    }
+
+                                    @if (!vehicle.isOnline && activeTrip) {
+                                    <div class="timeline-item"
+                                        [class.timeline-selected]="selectedTripId === activeTrip.id"
+                                        (click)="$event.stopPropagation(); selectTrip(activeTrip.id)">
+                                        <div class="timeline-dot offline-dot"></div>
+                                        <div class="timeline-content">
+                                            <span class="timeline-date">{{ activeTrip.startTime | date:'medium'
+                                                }}</span>
+                                            <span class="timeline-badge offline-badge">Incomplete</span>
+                                        </div>
+                                    </div>
+                                    }
+
+                                    @if (completedTrips.length === 0 && (vehicle.isOnline || !activeTrip)) {
+                                    <p class="no-trips">No trip history available.</p>
+                                    }
+                                </div>
+                            </div>
+
+                            }
+                        </div>
+                    </div>
+                </div>
+                }
+                } @else {
+                <div class="loading-skeleton">
+                    <div class="skeleton-card"></div>
+                    <div class="skeleton-card"></div>
+                    <div class="skeleton-card"></div>
+                </div>
+                }
+            </div>
+        </aside>
+
+        <!-- Map Area -->
+        <div class="map-container">
+            <div class="map-edge-overlay"></div>
+            <app-map [selectedTruckId]="selectedTruckId" [selectedTripId]="selectedTripId"
+                [isLiveTrip]="previousTrips.length > 0 && selectedTripId === previousTrips[0].id"
+                (truckSelected)="toggleTruck($event)"></app-map>
+        </div>
+    </main>
+</div>
